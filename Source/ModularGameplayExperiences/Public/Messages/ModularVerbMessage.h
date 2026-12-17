@@ -2,7 +2,7 @@
 
 #pragma once
 
-#include "CoreMinimal.h"
+
 #include "GameplayTagContainer.h"
 
 #include "ModularVerbMessage.generated.h"

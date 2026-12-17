@@ -2,7 +2,7 @@
 
 #pragma once
 
-#include "CoreMinimal.h"
+
 #include "GameplayTagAssetInterface.h"
 #include "ModularCharacter.h"
 #include "ActorComponent/ModularPawnComponent.h"

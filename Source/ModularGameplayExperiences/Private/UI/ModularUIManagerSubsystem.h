@@ -16,9 +16,7 @@ class UModularUIManagerSubsystem : public UGameUIManagerSubsystem
 	GENERATED_BODY()
 
 public:
-
 	UModularUIManagerSubsystem();
-
 	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
 	virtual void Deinitialize() override;
 

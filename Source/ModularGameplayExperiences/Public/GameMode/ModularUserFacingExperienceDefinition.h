@@ -2,14 +2,15 @@
 
 #pragma once
 
-#include "CommonSessionSubsystem.h"
 #include "Engine/DataAsset.h"
 
 #include "ModularUserFacingExperienceDefinition.generated.h"
 
+class UCommonSession_HostSessionRequest;
+
 /** Description of settings used to display experiences in the UI and start a new session */
 UCLASS(BlueprintType)
-class UModularUserFacingExperienceDefinition : public UPrimaryDataAsset
+class MODULARGAMEPLAYEXPERIENCES_API UModularUserFacingExperienceDefinition : public UPrimaryDataAsset
 {
 	GENERATED_BODY()
 

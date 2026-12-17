@@ -10,6 +10,8 @@
 #include "GameFeature/GameFeatureAction_AddInputContextMapping.h"
 #include "ModularInputComponent.generated.h"
 
+class UModularInputConfig;
+class UModularInputConfigComponent;
 /**
  * Binds modular input configs and mappings to the owning pawn.
  *
@@ -33,13 +35,11 @@ public:
 		return (Actor ? Actor->FindComponentByClass<UModularInputComponent>() : nullptr);
 	}
 
+	void RebindPlayerInput();
 protected:
 	virtual void InitializePlayerInput(UInputComponent* PlayerInputComponent);
-
-	void Input_Move(const FInputActionValue& InputActionValue);
-	void Input_LookMouse(const FInputActionValue& InputActionValue);
-	void Input_LookStick(const FInputActionValue& InputActionValue);
-	void Input_Crouch(const FInputActionValue& InputActionValue);
+	virtual void BindNativeInput(UEnhancedInputLocalPlayerSubsystem* InputLocalPlayerSubsystem,
+		UModularInputConfigComponent* InputConfigComponent, const UModularInputConfig* InputConfig);
 
 	void InputActionMapping(UInputComponent* PlayerInputComponent, const APawn* Pawn, const APlayerController* PlayerController);
 

@@ -3,7 +3,6 @@
 
 #include "ActorComponent/ModularInputComponent.h"
 
-#include "CommonLocalPlayer.h"
 #include "EnhancedInputSubsystems.h"
 #include "InputMappingContext.h"
 #include "ModularGameplayExperiencesLogs.h"
@@ -13,7 +12,6 @@
 #include "ActorComponent/ModularInputConfigComponent.h"
 #include "ActorComponent/ModularPawnComponent.h"
 #include "Components/GameFrameworkComponentManager.h"
-#include "GameFramework/Character.h"
 #include "GameFramework/PlayerState.h"
 #include "Misc/UObjectToken.h"
 #include "UserSettings/EnhancedInputUserSettings.h"
@@ -22,11 +20,6 @@
 
 const FName UModularInputComponent::NAME_ActorFeatureName("ModularInput");
 
-namespace ModularInputComponent
-{
-	static constexpr float LookYawRate = 300.0f;
-	static constexpr float LookPitchRate = 165.0f;
-};
 
 UModularInputComponent::UModularInputComponent(const FObjectInitializer& ObjectInitializer)
 	: Super(ObjectInitializer)
@@ -187,7 +180,7 @@ void UModularInputComponent::BeginPlay()
 	Super::BeginPlay();
 
 	// Listen for when the pawn extension component changes init state
-	BindOnActorInitStateChanged(UModularInputComponent::NAME_ActorFeatureName, FGameplayTag(), false);
+	BindOnActorInitStateChanged(UModularPawnComponent::NAME_ActorFeatureName, FGameplayTag(), false);
 
 	// Notifies that we are done spawning, then try the rest of initialization
 	ensure(TryToChangeInitState(ModularGameplayTags::InitState_Spawned));
@@ -199,6 +192,17 @@ void UModularInputComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	UnregisterInitStateFeature();
 
 	Super::EndPlay(EndPlayReason);
+}
+
+void UModularInputComponent::RebindPlayerInput()
+{
+	APawn* Pawn = GetPawn<APawn>();
+	if (!Pawn || !Pawn->IsLocallyControlled() || !Pawn->InputComponent)
+	{
+		return;
+	}
+	
+	InitializePlayerInput(Pawn->InputComponent);
 }
 
 void UModularInputComponent::InitializePlayerInput(UInputComponent* PlayerInputComponent)
@@ -218,6 +222,12 @@ void UModularInputComponent::InitializePlayerInput(UInputComponent* PlayerInputC
 
 	UGameFrameworkComponentManager::SendGameFrameworkComponentExtensionEvent(const_cast<APlayerController*>(PlayerController), UModularInputConfigComponent::NAME_BindInputsNow);
 	UGameFrameworkComponentManager::SendGameFrameworkComponentExtensionEvent(const_cast<APawn*>(Pawn), UModularInputConfigComponent::NAME_BindInputsNow);
+}
+
+void UModularInputComponent::BindNativeInput(UEnhancedInputLocalPlayerSubsystem* InputLocalPlayerSubsystem,
+	UModularInputConfigComponent* InputConfigComponent, const UModularInputConfig* InputConfig)
+{
+	
 }
 
 void UModularInputComponent::InputActionMapping(UInputComponent* PlayerInputComponent, const APawn* Pawn, const APlayerController* PlayerController)
@@ -253,97 +263,7 @@ void UModularInputComponent::InputActionMapping(UInputComponent* PlayerInputComp
 	if (UModularInputConfigComponent* InputConfigComponent = Cast<UModularInputConfigComponent>(PlayerInputComponent);
 		ensureMsgf(InputConfigComponent, TEXT("Unexpected Input Component class! The Input Mappings will not be bound to their inputs. Change the input component to UInputConfigComponent or a subclass of it.")))
 	{
-		// Add the key mappings that may have been set by the player
-		InputConfigComponent->AddInputMappings(InputConfig, Subsystem);
-
-		InputConfigComponent->BindNativeAction(InputConfig, ModularGameplayTags::InputTag_Move, ETriggerEvent::Triggered, this, &ThisClass::Input_Move, /*bLogIfNotFound=*/ false);
-		InputConfigComponent->BindNativeAction(InputConfig, ModularGameplayTags::InputTag_Look_Mouse, ETriggerEvent::Triggered, this, &ThisClass::Input_LookMouse, /*bLogIfNotFound=*/ false);
-		InputConfigComponent->BindNativeAction(InputConfig, ModularGameplayTags::InputTag_Look_Stick, ETriggerEvent::Triggered, this, &ThisClass::Input_LookStick, /*bLogIfNotFound=*/ false);
-		InputConfigComponent->BindNativeAction(InputConfig, ModularGameplayTags::InputTag_Crouch, ETriggerEvent::Triggered, this, &ThisClass::Input_Crouch, /*bLogIfNotFound=*/ false);
+		BindNativeInput(Subsystem, InputConfigComponent, InputConfig);
 	}
 }
 
-void UModularInputComponent::Input_Move(const FInputActionValue& InputActionValue)
-{
-	APawn* Pawn = GetPawn<APawn>();
-
-	if (const AController* Controller = Pawn ? Pawn->GetController() : nullptr)
-	{
-		const FVector2D Value = InputActionValue.Get<FVector2D>();
-		const FRotator MovementRotation(0.0f, Controller->GetControlRotation().Yaw, 0.0f);
-
-		if (Value.X != 0.0f)
-		{
-			const FVector MovementDirection = MovementRotation.RotateVector(FVector::RightVector);
-			Pawn->AddMovementInput(MovementDirection, Value.X);
-		}
-
-		if (Value.Y != 0.0f)
-		{
-			const FVector MovementDirection = MovementRotation.RotateVector(FVector::ForwardVector);
-			Pawn->AddMovementInput(MovementDirection, Value.Y);
-		}
-	}
-}
-
-void UModularInputComponent::Input_LookMouse(const FInputActionValue& InputActionValue)
-{
-	APawn* Pawn = GetPawn<APawn>();
-
-	if (!Pawn)
-	{
-		return;
-	}
-	
-	const FVector2D Value = InputActionValue.Get<FVector2D>();
-
-	if (Value.X != 0.0f)
-	{
-		Pawn->AddControllerYawInput(Value.X);
-	}
-
-	if (Value.Y != 0.0f)
-	{
-		Pawn->AddControllerPitchInput(Value.Y);
-	}
-}
-
-void UModularInputComponent::Input_LookStick(const FInputActionValue& InputActionValue)
-{
-	APawn* Pawn = GetPawn<APawn>();
-
-	if (!Pawn)
-	{
-		return;
-	}
-	
-	const FVector2D Value = InputActionValue.Get<FVector2D>();
-
-	const UWorld* World = GetWorld();
-	check(World);
-
-	if (Value.X != 0.0f)
-	{
-		Pawn->AddControllerYawInput(Value.X * ModularInputComponent::LookYawRate * World->GetDeltaSeconds());
-	}
-
-	if (Value.Y != 0.0f)
-	{
-		Pawn->AddControllerPitchInput(Value.Y * ModularInputComponent::LookPitchRate * World->GetDeltaSeconds());
-	}
-}
-
-void UModularInputComponent::Input_Crouch(const FInputActionValue& InputActionValue)
-{
-	if (ACharacter* Character = GetPawn<ACharacter>())
-	{
-		if (Character->bIsCrouched)
-		{
-			Character->Crouch();
-		}
-		else
-		{
-			Character->UnCrouch();
-		}
-	}
-}
